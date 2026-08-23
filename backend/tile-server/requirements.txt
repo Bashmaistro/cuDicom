@@ -1,0 +1,42 @@
+# FastAPI + ASGI server
+fastapi==0.111.0
+uvicorn[standard]==0.30.1
+python-multipart==0.0.9
+
+# DICOM parsing
+pydicom==2.4.4
+
+# Database (async PostgreSQL)
+asyncpg==0.29.0
+sqlalchemy[asyncio]==2.0.30
+alembic==1.13.1
+geoalchemy2==0.15.1
+
+# Redis cache
+redis[hiredis]==5.0.4
+
+# Image processing / codec
+Pillow==10.3.0
+numpy==1.26.4
+
+# GDCM Python bindings (fallback decoder for all transfer syntaxes)
+# Note: python-gdcm is installed via system package in Dockerfile
+# python-gdcm==2.4.4  # installed via apt/conda
+
+# OpenJPEG / JPEG2000 support
+imagecodecs==2024.1.1  # includes openjpeg, libjpeg-turbo, etc.
+
+# HTTP client (for health checks, inter-service)
+httpx==0.27.0
+
+# Utilities
+pydantic==2.7.1
+pydantic-settings==2.3.0
+python-jose[cryptography]==3.3.0
+structlog==24.2.0
+orjson==3.10.3
+
+# Testing
+pytest==8.2.0
+pytest-asyncio==0.23.7
+httpx==0.27.0

@@ -1,0 +1,90 @@
+{
+    "name": "cudicom",
+    "version": "0.1.0",
+    "description": "DICOM WSI Viewer + Annotation System for Pathology",
+    "main": "dist/main/main.js",
+    "author": "cuDicom",
+    "license": "MIT",
+    "scripts": {
+        "dev": "concurrently \"npm run dev:renderer\" \"npm run dev:main\"",
+        "dev:main": "tsc -p tsconfig.main.json --watch",
+        "dev:renderer": "webpack --config webpack.renderer.config.js --watch --mode development",
+        "build": "npm run build:renderer && npm run build:main",
+        "build:main": "tsc -p tsconfig.main.json",
+        "build:renderer": "webpack --config webpack.renderer.config.js --mode production",
+        "electron": "electron .",
+        "electron:dev": "wait-on dist/main/main.js dist/renderer/index.html && electron . --dev",
+        "pack": "electron-builder --dir",
+        "dist:win": "electron-builder --win",
+        "dist:linux": "electron-builder --linux",
+        "dist": "electron-builder --win --linux",
+        "typecheck": "tsc --noEmit"
+    },
+    "dependencies": {
+        "electron-store": "^8.2.0"
+    },
+    "devDependencies": {
+        "@types/node": "^20.14.0",
+        "concurrently": "^8.2.2",
+        "electron": "^31.0.0",
+        "electron-builder": "^24.13.3",
+        "ts-loader": "^9.5.1",
+        "typescript": "^5.4.5",
+        "wait-on": "^7.2.0",
+        "webpack": "^5.91.0",
+        "webpack-cli": "^5.1.4",
+        "css-loader": "^7.1.2",
+        "style-loader": "^4.0.0",
+        "html-webpack-plugin": "^5.6.0"
+    },
+    "build": {
+        "appId": "com.cudicom.viewer",
+        "productName": "cuDicom",
+        "copyright": "Copyright © 2024 cuDicom",
+        "directories": {
+            "output": "release"
+        },
+        "files": [
+            "dist/**/*",
+            "assets/**/*",
+            "node_modules/**/*",
+            "package.json"
+        ],
+        "win": {
+            "target": [
+                {
+                    "target": "nsis",
+                    "arch": [
+                        "x64"
+                    ]
+                }
+            ],
+            "icon": "assets/icon.ico"
+        },
+        "linux": {
+            "target": [
+                {
+                    "target": "AppImage",
+                    "arch": [
+                        "x64"
+                    ]
+                },
+                {
+                    "target": "deb",
+                    "arch": [
+                        "x64"
+                    ]
+                }
+            ],
+            "icon": "assets/icon.png",
+            "category": "Science"
+        },
+        "nsis": {
+            "oneClick": false,
+            "allowToChangeInstallationDirectory": true,
+            "createDesktopShortcut": true,
+            "createStartMenuShortcut": true,
+            "shortcutName": "cuDicom"
+        }
+    }
+}

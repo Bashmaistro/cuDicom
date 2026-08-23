@@ -1,0 +1,80 @@
+version: "3.9"
+
+services:
+  tile-server:
+    build:
+      context: ./tile-server
+      dockerfile: Dockerfile
+    container_name: cudicom-tile-server
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./tile-server:/app
+      - dicom-data:/data/dicom
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+      - DATABASE_URL=postgresql+asyncpg://cudicom:cudicom_pass@postgres:5432/cudicom
+      - DICOM_DATA_DIR=/data/dicom
+      - TILE_CACHE_MAX_MB=2048
+      - LOG_LEVEL=info
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - cudicom-net
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:8000/health" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  postgres:
+    image: postgis/postgis:16-3.4-alpine
+    container_name: cudicom-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_DB=cudicom
+      - POSTGRES_USER=cudicom
+      - POSTGRES_PASSWORD=cudicom_pass
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - cudicom-net
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U cudicom -d cudicom" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7.2-alpine
+    container_name: cudicom-redis
+    ports:
+      - "6379:6379"
+    command: >
+      redis-server --maxmemory 2gb --maxmemory-policy allkeys-lru --save "" --appendonly no
+    volumes:
+      - redis-data:/data
+    networks:
+      - cudicom-net
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  postgres-data:
+  redis-data:
+  dicom-data:
+
+networks:
+  cudicom-net:
+    driver: bridge
