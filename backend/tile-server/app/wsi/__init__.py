@@ -1,0 +1,1 @@
+"""WSI format adapter package."""

@@ -1,8 +1,8 @@
 """
-Tile serving API endpoints.
+Tile serving API endpoints — format-agnostic (DICOM + SVS).
 
-GET /tile/{instance_uid}/{level}/{x}/{y}
-  → Returns decoded tile as JPEG/PNG image
+GET /tile/{slide_id}/{level}/{x}/{y}
+  → Returns decoded tile as JPEG/PNG image (works for DICOM and SVS)
 
 GET /slides/{series_uid}/metadata
   → Returns slide pyramid metadata (levels, dimensions, pixel spacing)
@@ -11,7 +11,10 @@ GET /slides/{series_uid}/thumbnail
   → Returns a low-resolution thumbnail of the slide
 
 POST /slides/import
-  → Import a DICOM file or directory into the system
+  → Import a DICOM or SVS file into the system (format auto-detected)
+
+POST /slides/import-directory
+  → Import all supported WSI files from a directory
 """
 
 from __future__ import annotations
@@ -31,6 +34,7 @@ from app.config import get_settings, Settings
 from app.dicom.parser import DicomParser, DicomLevel, DicomSlideMetadata
 from app.codec.decoder import decode_frame
 from app.cache.tile_cache import get_tile_cache, get_offset_cache, TileCache
+from app.wsi.base import WSIAdapterFactory, WSIFormat, detect_format
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -43,6 +47,127 @@ _decode_executor = ThreadPoolExecutor(max_workers=8, thread_name_prefix="tile-de
 _slide_registry: dict[str, DicomSlideMetadata] = {}
 _level_registry: dict[str, DicomLevel] = {}  # sop_instance_uid → DicomLevel
 _parser = DicomParser()
+
+# Format-agnostic WSI adapter registry: slide_id → WSIAdapter
+# Adapters are opened once and kept alive for the process lifetime.
+# In production, a proper LRU with close() on eviction would be used.
+_wsi_adapters: dict[str, object] = {}  # slide_id → WSIAdapter
+
+# Supported file extensions for import
+SUPPORTED_EXTENSIONS = {".dcm", ".dicom", ".svs", ".tif", ".tiff", ".ndpi"}
+
+
+def _get_or_open_adapter(slide_id: str):
+    """Return a cached WSIAdapter for the given slide_id, or raise 404."""
+    adapter = _wsi_adapters.get(slide_id)
+    if adapter is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Slide '{slide_id}' not found. Import the file first."
+        )
+    return adapter
+
+
+def _import_wsi_file_sync(file_path: str) -> dict:
+    """
+    Synchronous WSI import — runs in thread pool.
+    Opens the file with the appropriate adapter, reads metadata,
+    registers the adapter in _wsi_adapters, and returns metadata dict.
+    """
+    path = Path(file_path)
+    fmt = detect_format(path)
+
+    if fmt == WSIFormat.DICOM:
+        # Use existing DICOM path for backward compatibility
+        return _import_dicom_sync(file_path)
+
+    # SVS / TIFF / NDPI path
+    adapter = WSIAdapterFactory.open(path)
+    meta = adapter.get_metadata()
+
+    # Register adapter by slide_id
+    _wsi_adapters[meta.slide_id] = adapter
+
+    return {
+        "slideId": meta.slide_id,
+        "seriesInstanceUID": meta.slide_id,
+        "frameOfReferenceUID": meta.frame_of_reference_uid,
+        "sourceFormat": meta.source_format.value,
+        "patientID": meta.patient_id,
+        "patientName": meta.patient_name,
+        "studyInstanceUID": meta.study_instance_uid,
+        "seriesDescription": meta.series_description,
+        "totalPixelMatrixCols": meta.total_pixel_matrix_cols,
+        "totalPixelMatrixRows": meta.total_pixel_matrix_rows,
+        "pixelSpacingX": meta.pixel_spacing_x,
+        "pixelSpacingY": meta.pixel_spacing_y,
+        "numLevels": meta.num_levels,
+        "objectivePower": meta.objective_power,
+        "levels": [
+            {
+                "levelIndex": lvl.level_index,
+                "totalPixelMatrixCols": lvl.total_pixel_matrix_cols,
+                "totalPixelMatrixRows": lvl.total_pixel_matrix_rows,
+                "tileWidth": lvl.tile_width,
+                "tileHeight": lvl.tile_height,
+                "tilesAcross": lvl.tiles_across,
+                "tilesDown": lvl.tiles_down,
+                "downsampleFactor": lvl.downsample_factor,
+                "pixelSpacingX": lvl.pixel_spacing_x,
+                "pixelSpacingY": lvl.pixel_spacing_y,
+                "compression": lvl.compression,
+                "nativeHandle": lvl.native_handle,
+            }
+            for lvl in meta.levels
+        ],
+    }
+
+
+def _import_dicom_sync(file_path: str) -> dict:
+    """Import a DICOM file using the existing parser (backward compat)."""
+    slide_meta = _parser.load_slide(file_path)
+    _slide_registry[slide_meta.series_instance_uid] = slide_meta
+    for level in slide_meta.levels:
+        _level_registry[level.sop_instance_uid] = level
+    return {
+        "slideId": slide_meta.series_instance_uid,
+        "seriesInstanceUID": slide_meta.series_instance_uid,
+        "frameOfReferenceUID": slide_meta.frame_of_reference_uid,
+        "sourceFormat": "dicom",
+        "patientID": slide_meta.patient_id,
+        "patientName": slide_meta.patient_name,
+        "studyInstanceUID": slide_meta.study_instance_uid,
+        "seriesDescription": slide_meta.series_description,
+        "totalPixelMatrixCols": slide_meta.total_pixel_matrix_cols,
+        "totalPixelMatrixRows": slide_meta.total_pixel_matrix_rows,
+        "pixelSpacingX": slide_meta.pixel_spacing_x,
+        "pixelSpacingY": slide_meta.pixel_spacing_y,
+        "numLevels": len(slide_meta.levels),
+        "objectivePower": None,
+        "levels": [
+            {
+                "levelIndex": lvl.level_index,
+                "totalPixelMatrixCols": lvl.total_pixel_matrix_cols,
+                "totalPixelMatrixRows": lvl.total_pixel_matrix_rows,
+                "tileWidth": lvl.columns,
+                "tileHeight": lvl.rows,
+                "tilesAcross": lvl.tiles_across,
+                "tilesDown": lvl.tiles_down,
+                "downsampleFactor": lvl.downsample_factor,
+                "pixelSpacingX": lvl.pixel_spacing_x,
+                "pixelSpacingY": lvl.pixel_spacing_y,
+                "compression": lvl.transfer_syntax_uid,
+                "nativeHandle": lvl.sop_instance_uid,
+            }
+            for lvl in slide_meta.levels
+        ],
+    }
+
+
+def _get_tile_via_adapter_sync(slide_id: str, level: int, x: int, y: int, fmt: str) -> bytes:
+    """Get a tile via the WSIAdapter (SVS/TIFF path). Runs in thread pool."""
+    adapter = _get_or_open_adapter(slide_id)
+    return adapter.get_tile(level=level, x=x, y=y, output_format=fmt)
 
 
 def _get_level(instance_uid: str) -> DicomLevel:

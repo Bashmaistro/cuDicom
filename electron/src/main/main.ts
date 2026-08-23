@@ -191,9 +191,13 @@ function buildMenu(): void {
 
 async function handleOpenFile(): Promise<void> {
     const result = await dialog.showOpenDialog(mainWindow!, {
-        title: 'Open DICOM WSI File',
+        title: 'Open WSI File (DICOM or SVS)',
         filters: [
+            { name: 'Whole Slide Images', extensions: ['dcm', 'dicom', 'DCM', 'svs', 'SVS', 'tif', 'tiff', 'ndpi', 'NDPI'] },
             { name: 'DICOM Files', extensions: ['dcm', 'dicom', 'DCM'] },
+            { name: 'Aperio SVS', extensions: ['svs', 'SVS'] },
+            { name: 'TIFF Files', extensions: ['tif', 'tiff'] },
+            { name: 'NDPI Files', extensions: ['ndpi', 'NDPI'] },
             { name: 'All Files', extensions: ['*'] },
         ],
         properties: ['openFile', 'multiSelections'],

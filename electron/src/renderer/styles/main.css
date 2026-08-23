@@ -335,18 +335,68 @@ body {
     overflow: hidden;
 }
 
+.slide-name-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    overflow: hidden;
+}
+
 .slide-name {
     font-size: var(--font-size-sm);
     color: var(--text-primary);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    flex: 1;
+    min-width: 0;
+}
+
+/* Format badge — compact pill shown next to the slide name */
+.format-badge {
+    display: inline-block;
+    flex-shrink: 0;
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    padding: 1px 5px;
+    border-radius: 3px;
+    line-height: 1.5;
+    user-select: none;
+}
+
+.badge-dicom {
+    background: #1a3a5c;
+    color: #7ab8f5;
+    border: 1px solid #2a5a8c;
+}
+
+.badge-svs {
+    background: #1a3a1a;
+    color: #7af57a;
+    border: 1px solid #2a6a2a;
+}
+
+.badge-tiff {
+    background: #3a2a1a;
+    color: #f5c87a;
+    border: 1px solid #6a4a2a;
+}
+
+.badge-ndpi {
+    background: #2a1a3a;
+    color: #c87af5;
+    border: 1px solid #4a2a6a;
 }
 
 .slide-meta {
     font-size: 10px;
     color: var(--text-muted);
     margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 /* ---- Viewer Canvas Area ---- */

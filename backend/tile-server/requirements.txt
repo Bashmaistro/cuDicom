@@ -6,6 +6,12 @@ python-multipart==0.0.9
 # DICOM parsing
 pydicom==2.4.4
 
+# SVS / TIFF WSI parsing (fast path)
+tifffile==2024.2.12
+
+# OpenSlide (SVS/NDPI/MRXS fallback — C library installed via apt in Dockerfile)
+openslide-python==1.3.1
+
 # Database (async PostgreSQL)
 asyncpg==0.29.0
 sqlalchemy[asyncio]==2.0.30

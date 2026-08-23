@@ -1,7 +1,7 @@
 FROM python:3.11-slim-bookworm
 
 LABEL maintainer="cuDicom"
-LABEL description="DICOM WSI Tile Server"
+LABEL description="DICOM WSI + SVS Tile Server"
 
 # Install system dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -21,6 +21,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     # OpenJPEG for JPEG2000
     libopenjp2-7-dev \
     libopenjp2-tools \
+    # OpenSlide C library — SVS/NDPI/MRXS fallback reader
+    libopenslide-dev \
+    openslide-tools \
     # PostgreSQL client libs
     libpq-dev \
     # Networking

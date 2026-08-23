@@ -203,12 +203,24 @@ async function refreshSlideList(): Promise<void> {
     }
 }
 
+/** Return a CSS class and label for the format badge. */
+function formatBadge(sourceFormat: string | undefined): { cls: string; label: string } {
+    const fmt = (sourceFormat ?? 'dicom').toLowerCase();
+    switch (fmt) {
+        case 'svs': return { cls: 'badge-svs', label: 'SVS' };
+        case 'tiff': return { cls: 'badge-tiff', label: 'TIFF' };
+        case 'ndpi': return { cls: 'badge-ndpi', label: 'NDPI' };
+        case 'dicom':
+        default: return { cls: 'badge-dicom', label: 'DICOM' };
+    }
+}
+
 function renderSlideList(slides: api.ApiSlideList['slides']): void {
     if (slides.length === 0) {
         slideList.innerHTML = `
       <div class="empty-state">
         <p>No slides loaded</p>
-        <button class="btn-primary" id="btn-open-file-2">Open DICOM File</button>
+        <button class="btn-primary" id="btn-open-file-2">Open WSI File…</button>
       </div>`;
         document.getElementById('btn-open-file-2')?.addEventListener('click', handleOpenFile);
         return;
@@ -221,12 +233,30 @@ function renderSlideList(slides: api.ApiSlideList['slides']): void {
         if (currentSlide?.seriesInstanceUID === slide.seriesInstanceUID) {
             item.classList.add('active');
         }
+
+        const badge = formatBadge((slide as any).sourceFormat);
+        const mppText = (slide as any).pixelSpacingX
+            ? `${Number((slide as any).pixelSpacingX).toFixed(4)} μm/px`
+            : '';
+        const magText = (slide as any).objectivePower
+            ? `${(slide as any).objectivePower}×`
+            : '';
+        const metaParts = [
+            `${slide.totalPixelMatrixCols}×${slide.totalPixelMatrixRows}`,
+            `${slide.numLevels}L`,
+            mppText,
+            magText,
+        ].filter(Boolean).join(' | ');
+
         item.innerHTML = `
-      <img class="slide-thumb" src="${api.thumbnailUrl(slide.seriesInstanceUID)}" 
+      <img class="slide-thumb" src="${api.thumbnailUrl(slide.seriesInstanceUID)}"
            onerror="this.style.display='none'" />
       <div class="slide-info">
-        <div class="slide-name">${slide.seriesDescription || slide.patientID || 'Unknown'}</div>
-        <div class="slide-meta">${slide.totalPixelMatrixCols}×${slide.totalPixelMatrixRows} | ${slide.numLevels}L</div>
+        <div class="slide-name-row">
+          <span class="slide-name">${slide.seriesDescription || slide.patientID || 'Unknown'}</span>
+          <span class="format-badge ${badge.cls}">${badge.label}</span>
+        </div>
+        <div class="slide-meta">${metaParts}</div>
       </div>`;
         item.addEventListener('click', () => loadSlide(slide.seriesInstanceUID));
         slideList.appendChild(item);
